@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What Does Felix Like? / What Does Denise Like?</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #fff1f2 0%, #fdf2f8 48%, #fafaf9 100%);
+      color: #1c1917;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .game-card {
+      background: #ffffff;
+      border: 1px solid #ffe4e6;
+      box-shadow: 0 12px 30px -14px rgba(190, 24, 93, 0.14);
+    }
+    .choice-btn {
+      transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+    .choice-btn:focus-visible {
+      outline: 2px solid #e11d48;
+      outline-offset: 2px;
+    }
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .pulse-indicator {
+      animation: softPulse 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-rose-200 selection:text-rose-950">
+  <!-- Main Application Root -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Non-blocking Toast Banner (never uses alert/confirm) -->
+  <div
+    id="toast-banner"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden w-[92%] max-w-md rounded-2xl bg-stone-900 text-white px-4 py-3 text-xs sm:text-sm font-medium shadow-xl border border-stone-700 items-center justify-between gap-3"
+  >
+    <span id="toast-message" class="leading-snug"></span>
+    <button
+      id="toast-close"
+      type="button"
+      class="shrink-0 rounded-lg bg-stone-800 hover:bg-stone-700 px-2.5 py-1 text-xs font-semibold text-rose-200"
+    >
+      Dismiss
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // 1. LIFESTYLE & FAVORITES QUESTION PACKS
+      // =======================================================================
+      const PROMPT_PACKS = {
+        favorites_mix: {
+          title: 'Favorites & Everyday Vibes',
+          badge: 'Fun Favorites',
+          prompts: [
+            {
+              id: 'fav-snack',
+              category: 'Favorite Snack',
+              prompt: 'What is the go-to snack that wins almost every single time?',
+              options: [
+                'Sweet chocolate, cookies, or pastries',
+                'Crispy salty chips, fries, or popcorn',
+                'Fresh fruit, yogurt, or something light',
+                'Spicy bites or savory street-style treats'
+              ],
+              note: 'Snacks tell the truest story about late-night cravings!'
+            },
+            {
+              id: 'fav-hangout',
+              category: 'Ideal Hangout',
+              prompt: 'What is the ideal hangout spot when you just want good company?',
+              options: [
+                'Cozy home hangout with music, food, and laughs',
+                'Lively cafe, restaurant, or rooftop spot',
+                'Scenic walk, park, or sunset view',
+                'Fun activity place like arcade, bowling, or game spot'
+              ],
+              note: 'Good company turns any spot into a favorite memory.'
+            },
+            {
+              id: 'fav-movie',
+              category: 'Movie Mood',
+              prompt: 'Which movie or show mood hits the spot best?',
+              options: [
+                'Laugh-out-loud comedy or witty banter',
+                'Romantic drama or heartwarming story',
+                'Action, thriller, or edge-of-your-seat mystery',
+                'Feel-good comfort classic or animated favorite'
+              ],
+              note: 'Movie moods depend on whether you want laughs, thrills, or cozy feels.'
+            },
+            {
+              id: 'fav-song',
+              category: 'Song Vibe',
+              prompt: 'What song vibe gets turned up first on a drive or chill session?',
+              options: [
+                'Upbeat afrobeats, pop, or dance rhythms',
+                'Smooth R&B, soul, or chill acoustic tracks',
+                'Throwback anthems everyone knows the words to',
+                'Hype hip-hop or energetic beats'
+              ],
+              note: 'A good playlist sets the mood in seconds.'
+            },
+            {
+              id: 'fav-weekend',
+              category: 'Weekend Plan',
+              prompt: 'What sounds like the best weekend plan right now?',
+              options: [
+                'Sleeping in, slow morning, and zero rush',
+                'Exploring a new spot, market, or cafe together',
+                'Fun night out with friends or music',
+                'Recharging quietly and catching up on personal favorites'
+              ],
+              note: 'Everyone recharges differently when the weekend arrives.'
+            },
+            {
+              id: 'fav-trip',
+              category: 'Dream Trip',
+              prompt: 'If a dream trip opened up tomorrow, which style sounds best?',
+              options: [
+                'Sunny beach, ocean breeze, and island relaxation',
+                'Buzzing city getaway full of food, culture, and nightlife',
+                'Lush nature, mountains, or scenic road trip',
+                'Cozy boutique escape with great views and food'
+              ],
+              note: 'Dream trips reveal what kind of adventure excites you most.'
+            }
+          ]
+        },
+        extra_sparks: {
+          title: 'Bonus Quirks & Taste',
+          badge: 'Bonus Round',
+          prompts: [
+            {
+              id: 'extra-drink',
+              category: 'Drink Pick',
+              prompt: 'What drink order is usually first on the list?',
+              options: [
+                'Iced coffee, latte, or sweet espresso drink',
+                'Refreshing juice, smoothie, or fruit cooler',
+                'Hot tea, cocoa, or spiced warm drink',
+                'Sparkling soda, mocktail, or chilled water'
+              ],
+              note: 'Drink choices are a classic daily habit giveaway.'
+            },
+            {
+              id: 'extra-morning',
+              category: 'Morning Style',
+              prompt: 'How does a typical morning start when given the choice?',
+              options: [
+                'Hit snooze a couple times and ease in slowly',
+                'Up early, stretch, and start the day right away',
+                'Phone check, music, and a slow breakfast',
+                'Quick coffee or bite and straight into the day'
+              ],
+              note: 'Early bird vs. slow starter always sparks fun banter.'
+            },
+            {
+              id: 'extra-gift',
+              category: 'Sweet Surprise',
+              prompt: 'Which surprise feels the most thoughtful and fun?',
+              options: [
+                'A favorite snack or treat picked up unexpectedly',
+                'A handwritten sweet note or voice message',
+                'Planning a fun date or outing ahead of time',
+                'Something practical they mentioned wanting weeks ago'
+              ],
+              note: 'Thoughtfulness beats price tags every single time.'
+            }
+          ]
+        }
+      };
+
+      // =======================================================================
+      // 2. ROOM CODE, URL HASH & BROADCASTCHANNEL SYNC UTILITIES
+      // =======================================================================
+      function createRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = 'PAIR-';
+        for (let i = 0; i < 4; i += 1) {
+          code += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return code;
+      }
+
+      /**
+       * Round modes:
+       * - 'alternate': Odd rounds = Felix's Favorites (Felix chooses, Denise guesses);
+       *                Even rounds = Denise's Favorites (Denise chooses, Felix guesses).
+       * - 'felix_only': Every round = Felix's Favorites (Felix chooses, Denise guesses).
+       * - 'denise_only': Every round = Denise's Favorites (Denise chooses, Felix guesses).
+       */
+      function createInitialGameState() {
+        return {
+          updatedAt: Date.now(),
+          player1Name: 'Felix',
+          player2Name: 'Denise',
+          roundMode: 'alternate',
+          packKey: 'favorites_mix',
+          customPrompts: [],
+          roundIndex: 0,
+          scores: {
+            p1: 0,
+            p2: 0
+          },
+          // Blind secret pick by the Chooser (0..3) and guess by the Guesser (0..3).
+          // Never render `secretPick` to the Guesser before `revealed === true`.
+          secretPick: null,
+          guessPick: null,
+          revealed: false,
+          scoredRound: false,
+          completed: false
+        };
+      }
+
+      function normalizeGameState(raw) {
+        const base = createInitialGameState();
+        if (!raw || typeof raw !== 'object') return base;
+
+        const validPick = (val) => (val === 0 || val === 1 || val === 2 || val === 3 ? val : null);
+        const validMode = (m) => (m === 'alternate' || m === 'felix_only' || m === 'denise_only' ? m : 'alternate');
+
+        return {
+          ...base,
+          ...raw,
+          player1Name: String(raw.player1Name || 'Felix').trim() || 'Felix',
+          player2Name: String(raw.player2Name || 'Denise').trim() || 'Denise',
+          roundMode: validMode(raw.roundMode),
+          packKey: PROMPT_PACKS[raw.packKey] ? raw.packKey : 'favorites_mix',
+          customPrompts: Array.isArray(raw.customPrompts) ? raw.customPrompts : [],
+          roundIndex: Number.isInteger(raw.roundIndex) ? Math.max(0, raw.roundIndex) : 0,
+          scores: {
+            p1: Number(raw.scores && raw.scores.p1) || 0,
+            p2: Number(raw.scores && raw.scores.p2) || 0
+          },
+          secretPick: validPick(raw.secretPick),
+          guessPick: validPick(raw.guessPick),
+          revealed: Boolean(raw.revealed),
+          scoredRound: Boolean(raw.scoredRound),
+          completed: Boolean(raw.completed),
+          updatedAt: Number(raw.updatedAt) || Date.now()
+        };
+      }
+
+      function encodeGameHash(roomCode, gameObj) {
+        try {
+          const jsonStr = JSON.stringify({ r: roomCode, g: gameObj });
+          const bytes = new TextEncoder().encode(jsonStr);
+          let bin = '';
+          for (let i = 0; i < bytes.length; i += 1) {
+            bin += String.fromCharCode(bytes[i]);
+          }
+          return '#pair=' + encodeURIComponent(btoa(bin));
+        } catch (err) {
+          console.warn('Hash encode warning:', err);
+          return '';
+        }
+      }
+
+      function decodeGameHash() {
+        try {
+          const h = window.location.hash || '';
+          const prefix = '#pair=';
+          if (!h.startsWith(prefix)) return null;
+          const decoded = decodeURIComponent(h.slice(prefix.length));
+          const bin = atob(decoded);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i += 1) {
+            bytes[i] = bin.charCodeAt(i);
+          }
+          const parsed = JSON.parse(new TextDecoder().decode(bytes));
+          if (parsed && parsed.g) {
+            return parsed;
+          }
+          return null;
+        } catch (err) {
+          console.warn('Hash decode warning:', err);
+          return null;
+        }
+      }
+
+      function roomStorageKey(code) {
+        return 'felix_denise_guessing_game_' + String(code || 'DEFAULT').trim().toUpperCase();
+      }
+
+      function readRoomStorage(code) {
+        try {
+          const raw = window.localStorage.getItem(roomStorageKey(code));
+          return raw ? JSON.parse(raw) : null;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function writeRoomStorage(code, gameObj) {
+        try {
+          window.localStorage.setItem(roomStorageKey(code), JSON.stringify(gameObj));
+        } catch (err) {
+          console.warn('LocalStorage write warning:', err);
+        }
+      }
+
+      // =======================================================================
+      // 3. APPLICATION STATE & SYNC ENGINE
+      // =======================================================================
+      const appState = {
+        // 'two_devices' = Room code + BroadcastChannel + URL hash (each screen picks its role)
+        // 'same_device' = Dual-board or single-role focus on one device
+        sessionMode: 'two_devices',
+        // Role on THIS screen when in 'two_devices' mode: 'p1' or 'p2'
+        myRole: 'p1',
+        // View filter in 'same_device' mode: 'both', 'chooser', or 'guesser'
+        sameDeviceView: 'both',
+        roomCode: createRoomCode(),
+        syncStatus: 'Ready',
+        modalOpen: false,
+        game: createInitialGameState()
+      };
+
+      let broadcastCh = null;
+
+      function showToast(msg) {
+        const banner = document.getElementById('toast-banner');
+        const textEl = document.getElementById('toast-message');
+        if (!banner || !textEl) return;
+        textEl.textContent = msg;
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }, 4200);
+      }
+
+      function connectBroadcast(code) {
+        try {
+          if (broadcastCh) {
+            broadcastCh.close();
+            broadcastCh = null;
+          }
+          if (typeof BroadcastChannel !== 'undefined') {
+            broadcastCh = new BroadcastChannel('felix_denise_game_' + code);
+            broadcastCh.onmessage = (event) => {
+              if (!event || !event.data || event.data.type !== 'GUESSING_STATE') return;
+              if (event.data.roomCode !== appState.roomCode) return;
+              const incoming = normalizeGameState(event.data.game);
+              if (incoming.updatedAt >= appState.game.updatedAt) {
+                appState.game = incoming;
+                writeRoomStorage(appState.roomCode, incoming);
+                appState.syncStatus = 'Synced Across Tabs';
+                renderApp();
+              }
+            };
+          }
+        } catch (err) {
+          console.warn('BroadcastChannel unavailable:', err);
+        }
+      }
+
+      function commitGameState(nextGame, opts = {}) {
+        const normalized = normalizeGameState({
+          ...nextGame,
+          updatedAt: Date.now()
+        });
+        appState.game = normalized;
+        writeRoomStorage(appState.roomCode, normalized);
+
+        if (opts.updateHash !== false) {
+          const nextHash = encodeGameHash(appState.roomCode, normalized);
+          if (nextHash && window.location.hash !== nextHash) {
+            try {
+              window.history.replaceState(null, '', nextHash);
+            } catch (err) {
+              window.location.hash = nextHash;
+            }
+          }
+        }
+
+        try {
+          if (broadcastCh) {
+            broadcastCh.postMessage({
+              type: 'GUESSING_STATE',
+              roomCode: appState.roomCode,
+              game: normalized
+            });
+          }
+        } catch (err) {
+          // Ignore broadcast errors
+        }
+
+        appState.syncStatus = 'Updated';
+        renderApp();
+      }
+
+      function applyRoomCode(rawCode) {
+        const clean = String(rawCode || '').trim().toUpperCase();
+        if (!clean) {
+          showToast('Enter a room code to connect.');
+          return;
+        }
+        appState.roomCode = clean;
+        connectBroadcast(clean);
+
+        const existing = readRoomStorage(clean);
+        if (existing) {
+          appState.game = normalizeGameState(existing);
+          appState.syncStatus = 'Joined Room';
+          showToast(`Connected to room ${clean}.`);
+        } else {
+          appState.game = createInitialGameState();
+          writeRoomStorage(clean, appState.game);
+          appState.syncStatus = 'New Room';
+          showToast(`Created room ${clean}.`);
+        }
+        commitGameState(appState.game);
+      }
+
+      function copyRoomLink() {
+        const link = window.location.href;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(link).then(
+              () => showToast('Link copied! Open it in another tab or share the URL hash.'),
+              () => fallbackCopy(link)
+            );
+          } else {
+            fallbackCopy(link);
+          }
+        } catch (err) {
+          fallbackCopy(link);
+        }
+      }
+
+      function fallbackCopy(text) {
+        try {
+          const input = document.createElement('textarea');
+          input.value = text;
+          input.setAttribute('readonly', '');
+          input.style.position = 'fixed';
+          input.style.opacity = '0';
+          document.body.appendChild(input);
+          input.select();
+          document.execCommand('copy');
+          document.body.removeChild(input);
+          showToast('Link copied to clipboard!');
+        } catch (err) {
+          showToast('Copy the URL from your address bar to share.');
+        }
+      }
+
+      // =======================================================================
+      // 4. ROLE RESOLUTION, GUESSING MECHANIC & SCORING
+      // =======================================================================
+      function getActivePrompts() {
+        const pack = PROMPT_PACKS[appState.game.packKey] || PROMPT_PACKS.favorites_mix;
+        const custom = Array.isArray(appState.game.customPrompts) ? appState.game.customPrompts : [];
+        return pack.prompts.concat(custom);
+      }
+
+      function getCurrentPromptItem() {
+        const list = getActivePrompts();
+        if (!list.length) return null;
+        const idx = Math.min(Math.max(0, appState.game.roundIndex), list.length - 1);
+        return list[idx];
+      }
+
+      /**
+       * Returns `{ chooserKey, guesserKey, chooserName, guesserName, topicTitle }`
+       * for the current round.
+       */
+      function getRoundRoles() {
+        const g = appState.game;
+        let chooserKey = 'p1';
+        if (g.roundMode === 'denise_only') {
+          chooserKey = 'p2';
+        } else if (g.roundMode === 'felix_only') {
+          chooserKey = 'p1';
+        } else {
+          chooserKey = g.roundIndex % 2 === 0 ? 'p1' : 'p2';
+        }
+        const guesserKey = chooserKey === 'p1' ? 'p2' : 'p1';
+        const chooserName = chooserKey === 'p1' ? g.player1Name : g.player2Name;
+        const guesserName = guesserKey === 'p1' ? g.player1Name : g.player2Name;
+        return {
+          chooserKey,
+          guesserKey,
+          chooserName,
+          guesserName,
+          topicTitle: `What Does ${chooserName} Like?`
+        };
+      }
+
+      function pickSecret(optionIndex) {
+        if (appState.game.revealed || appState.game.completed) return;
+        if (optionIndex < 0 || optionIndex > 3) return;
+
+        const roles = getRoundRoles();
+        if (appState.sessionMode === 'two_devices' && appState.myRole !== roles.chooserKey) {
+          showToast(`Only ${roles.chooserName} picks the secret answer this round.`);
+          return;
+        }
+
+        commitGameState({
+          ...appState.game,
+          secretPick: optionIndex
+        });
+      }
+
+      function pickGuess(optionIndex) {
+        if (appState.game.revealed || appState.game.completed) return;
+        if (optionIndex < 0 || optionIndex > 3) return;
+
+        const roles = getRoundRoles();
+        if (appState.sessionMode === 'two_devices' && appState.myRole !== roles.guesserKey) {
+          showToast(`Only ${roles.guesserName} makes the guess this round.`);
+          return;
+        }
+
+        commitGameState({
+          ...appState.game,
+          guessPick: optionIndex
+        });
+      }
+
+      /**
+       * Reveals the secret pick vs guess and awards +1 point to the Guesser
+       * when they match the Chooser's secret preference.
+       */
+      function revealAndScoreRound() {
+        const g = appState.game;
+        if (g.secretPick === null || g.guessPick === null) {
+          showToast('Both the secret choice and the guess must be locked in first.');
+          return;
+        }
+
+        const roles = getRoundRoles();
+        const isMatch = g.secretPick === g.guessPick;
+        let p1Pts = g.scores.p1;
+        let p2Pts = g.scores.p2;
+
+        if (!g.scoredRound && isMatch) {
+          if (roles.guesserKey === 'p1') p1Pts += 1;
+          else p2Pts += 1;
+        }
+
+        commitGameState({
+          ...g,
+          scores: { p1: p1Pts, p2: p2Pts },
+          revealed: true,
+          scoredRound: true
+        });
+      }
+
+      function nextRound() {
+        const list = getActivePrompts();
+        const nextIdx = appState.game.roundIndex + 1;
+        if (nextIdx >= list.length) {
+          commitGameState({
+            ...appState.game,
+            completed: true
+          });
+          return;
+        }
+
+        commitGameState({
+          ...appState.game,
+          roundIndex: nextIdx,
+          secretPick: null,
+          guessPick: null,
+          revealed: false,
+          scoredRound: false,
+          completed: false
+        });
+      }
+
+      function resetGame() {
+        commitGameState({
+          ...appState.game,
+          roundIndex: 0,
+          scores: { p1: 0, p2: 0 },
+          secretPick: null,
+          guessPick: null,
+          revealed: false,
+          scoredRound: false,
+          completed: false
+        });
+        showToast('Game reset to Round 1!');
+      }
+
+      function updateName(playerKey, val) {
+        const fallback = playerKey === 'p1' ? 'Felix' : 'Denise';
+        const cleaned = String(val || '').trim() || fallback;
+        if (playerKey === 'p1') {
+          commitGameState({ ...appState.game, player1Name: cleaned });
+        } else if (playerKey === 'p2') {
+          commitGameState({ ...appState.game, player2Name: cleaned });
+        }
+      }
+
+      function changeRoundMode(mode) {
+        if (mode !== 'alternate' && mode !== 'felix_only' && mode !== 'denise_only') return;
+        commitGameState({
+          ...appState.game,
+          roundMode: mode
+        });
+      }
+
+      function changePack(packKey) {
+        if (!PROMPT_PACKS[packKey]) return;
+        commitGameState({
+          ...appState.game,
+          packKey,
+          roundIndex: 0,
+          scores: { p1: 0, p2: 0 },
+          secretPick: null,
+          guessPick: null,
+          revealed: false,
+          scoredRound: false,
+          completed: false
+        });
+        showToast(`Loaded "${PROMPT_PACKS[packKey].title}"`);
+      }
+
+      function addCustomPrompt(formData) {
+        const category = String(formData.get('category') || 'Custom Vibe').trim() || 'Custom Vibe';
+        const prompt = String(formData.get('prompt') || '').trim();
+        const options = [
+          String(formData.get('opt0') || '').trim(),
+          String(formData.get('opt1') || '').trim(),
+          String(formData.get('opt2') || '').trim(),
+          String(formData.get('opt3') || '').trim()
+        ];
+
+        if (!prompt || options.some((o) => !o)) {
+          showToast('Please enter the question and all 4 choices.');
+          return false;
+        }
+
+        const item = {
+          id: 'custom-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          category,
+          prompt,
+          options,
+          note: 'Custom prompt added just for your match!'
+        };
+
+        commitGameState({
+          ...appState.game,
+          customPrompts: appState.game.customPrompts.concat([item]),
+          completed: false
+        });
+        showToast('Custom prompt added!');
+        return true;
+      }
+
+      // =======================================================================
+      // 5. UI RENDERERS (SECRET PICK STAYING HIDDEN UNTIL REVEAL)
+      // =======================================================================
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /**
+       * Renders either the Chooser's secret-pick card or the Guesser's card.
+       * Privacy rule:
+       * Before `revealed === true`, the Guesser board never displays `secretPick`—only
+       * a hidden status indicator ("Secret locked in" vs "Still picking").
+       */
+      function renderRoleCard(roleType, interactive, roles) {
+        const g = appState.game;
+        const q = getCurrentPromptItem();
+        if (!q) return '';
+
+        const isChooser = roleType === 'chooser';
+        const actorName = isChooser ? roles.chooserName : roles.guesserName;
+        const otherName = isChooser ? roles.guesserName : roles.chooserName;
+        const myPick = isChooser ? g.secretPick : g.guessPick;
+        const otherPick = isChooser ? g.guessPick : g.secretPick;
+        const myLocked = myPick !== null;
+        const otherLocked = otherPick !== null;
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const badgeAccent = isChooser
+          ? 'bg-rose-100 text-rose-700 border-rose-200'
+          : 'bg-pink-100 text-pink-700 border-pink-200';
+        const selectedStyle = isChooser
+          ? 'border-rose-500 bg-rose-50/90 ring-2 ring-rose-500/25 text-stone-900'
+          : 'border-pink-500 bg-pink-50/90 ring-2 ring-pink-500/25 text-stone-900';
+
+        return `
+          <div class="game-card rounded-3xl p-4 sm:p-6 flex flex-col">
+            <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-stone-100">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="px-2.5 py-1 rounded-xl border text-xs font-extrabold uppercase tracking-wide shrink-0 ${badgeAccent}">
+                  ${isChooser ? 'Chooser' : 'Guesser'}
+                </span>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-base sm:text-lg text-stone-900 truncate">${escapeHtml(actorName)}</h3>
+                  <p class="text-xs text-stone-500 truncate">
+                    ${isChooser
+                      ? (g.revealed ? 'Secret answer revealed' : 'Pick your true favorite secretly')
+                      : (g.revealed ? 'Guess checked against secret pick' : `Guess what ${escapeHtml(roles.chooserName)} picked`)}
+                  </p>
+                </div>
+              </div>
+
+              <span class="shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border ${
+                myLocked
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-stone-100 text-stone-600 border-stone-200'
+              }">
+                ${myLocked ? (isChooser ? '✓ Secret Set' : '✓ Guess Locked') : 'Pending'}
+              </span>
+            </div>
+
+            <!-- Partner Status Strip (never exposes secretPick before reveal) -->
+            <div class="mt-3 mb-4 rounded-2xl bg-stone-50 border border-stone-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 text-stone-700 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0 ${otherLocked ? 'bg-emerald-500' : 'bg-amber-400 pulse-indicator'}"></span>
+                <span class="truncate">
+                  <strong class="font-semibold text-stone-900">${escapeHtml(otherName)}</strong>:
+                  ${isChooser
+                    ? (otherLocked ? 'has locked in a guess' : 'has not guessed yet')
+                    : (otherLocked ? 'secret answer is hidden' : 'is still picking their favorite')}
+                </span>
+              </div>
+              <span class="font-bold text-stone-500 shrink-0">
+                ${g.revealed ? 'Revealed' : 'Hidden'}
+              </span>
+            </div>
+
+            <div class="space-y-2.5">
+              ${q.options.map((optText, idx) => {
+                const pickedHere = myPick === idx;
+                const isSecretOption = g.secretPick === idx;
+                const isGuessOption = g.guessPick === idx;
+
+                let btnClasses = 'border-stone-200 bg-white hover:border-rose-300 hover:bg-rose-50/40 text-stone-800';
+                let letterClasses = 'bg-stone-100 text-stone-700';
+                let tagsHtml = '';
+
+                if (g.revealed) {
+                  const matchedBoth = isSecretOption && isGuessOption;
+                  if (matchedBoth) {
+                    btnClasses = 'border-emerald-500 bg-emerald-50/80 ring-2 ring-emerald-500/20 text-emerald-950';
+                    letterClasses = 'bg-emerald-600 text-white';
+                  } else if (isSecretOption) {
+                    btnClasses = 'border-rose-500 bg-rose-50/80 ring-2 ring-rose-500/20 text-rose-950';
+                    letterClasses = 'bg-rose-600 text-white';
+                  } else if (isGuessOption) {
+                    btnClasses = 'border-pink-400 bg-pink-50/70 text-pink-950';
+                    letterClasses = 'bg-pink-600 text-white';
+                  } else {
+                    btnClasses = 'border-stone-100 bg-stone-50/70 text-stone-400';
+                  }
+
+                  const badges = [];
+                  if (isSecretOption) {
+                    badges.push(`<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">${escapeHtml(roles.chooserName)}'s Secret</span>`);
+                  }
+                  if (isGuessOption) {
+                    badges.push(`<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${matchedBoth ? 'bg-emerald-700 text-white' : 'bg-pink-600 text-white'}">${escapeHtml(roles.guesserName)}'s Guess</span>`);
+                  }
+                  if (badges.length) {
+                    tagsHtml = `<div class="flex flex-wrap gap-1.5 mt-2">${badges.join('')}</div>`;
+                  }
+                } else if (pickedHere) {
+                  btnClasses = selectedStyle;
+                  letterClasses = isChooser ? 'bg-rose-600 text-white' : 'bg-pink-600 text-white';
+                }
+
+                const disabled = !interactive || g.revealed || g.completed;
+                const actionName = isChooser ? 'pick-secret' : 'pick-guess';
+
+                return `
+                  <button
+                    type="button"
+                    data-action="${actionName}"
+                    data-option="${idx}"
+                    ${disabled ? 'disabled' : ''}
+                    class="choice-btn w-full text-left rounded-2xl border p-3.5 sm:p-4 ${btnClasses} ${disabled && !g.revealed ? 'cursor-default' : ''}"
+                  >
+                    <div class="flex items-start gap-3">
+                      <span class="w-7 h-7 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${letterClasses}">
+                        ${letters[idx]}
+                      </span>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-sm sm:text-base font-medium leading-snug">${escapeHtml(optText)}</div>
+                        ${tagsHtml}
+                      </div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderCustomModal() {
+        if (!appState.modalOpen) return '';
+        return `
+          <div id="custom-modal-backdrop" class="fixed inset-0 z-40 bg-stone-950/50 flex items-center justify-center p-4">
+            <div class="game-card rounded-3xl w-full max-w-lg p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                <div>
+                  <h3 class="text-lg font-extrabold text-stone-900">Add a Custom Prompt</h3>
+                  <p class="text-xs text-stone-500">Create a fun question about favorites, habits, or date ideas.</p>
+                </div>
+                <button type="button" data-action="close-modal" class="rounded-xl px-2.5 py-1.5 text-sm font-bold text-stone-500 hover:bg-stone-100">✕</button>
+              </div>
+
+              <form id="custom-prompt-form" class="mt-4 space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-stone-700 mb-1">Topic Tag</label>
+                  <input name="category" type="text" value="Couple Habit" class="w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:outline-none focus:border-rose-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-stone-700 mb-1">Prompt</label>
+                  <input name="prompt" type="text" required placeholder="e.g., What is the best ice cream flavor to share?" class="w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:outline-none focus:border-rose-500" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">Choice A</label>
+                    <input name="opt0" type="text" required placeholder="Choice A" class="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-rose-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">Choice B</label>
+                    <input name="opt1" type="text" required placeholder="Choice B" class="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-rose-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">Choice C</label>
+                    <input name="opt2" type="text" required placeholder="Choice C" class="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-rose-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">Choice D</label>
+                    <input name="opt3" type="text" required placeholder="Choice D" class="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-rose-500" />
+                  </div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                  <button type="button" data-action="close-modal" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs sm:text-sm font-semibold text-stone-700">Cancel</button>
+                  <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs sm:text-sm font-bold text-white shadow-sm">Add Prompt</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderApp() {
+        const root = document.getElementById('app');
+        if (!root) return;
+
+        const g = appState.game;
+        const p1Name = g.player1Name;
+        const p2Name = g.player2Name;
+        const roles = getRoundRoles();
+        const prompts = getActivePrompts();
+        const totalRounds = Math.max(1, prompts.length);
+        const roundNum = Math.min(g.roundIndex + 1, totalRounds);
+        const currentPrompt = getCurrentPromptItem();
+
+        const secretReady = g.secretPick !== null;
+        const guessReady = g.guessPick !== null;
+        const bothReady = secretReady && guessReady;
+        const matched = bothReady && g.secretPick === g.guessPick;
+
+        let boardsHtml = '';
+        if (appState.sessionMode === 'two_devices') {
+          const iAmChooser = appState.myRole === roles.chooserKey;
+          boardsHtml = `
+            <div class="max-w-2xl mx-auto">
+              ${renderRoleCard(iAmChooser ? 'chooser' : 'guesser', true, roles)}
+            </div>
+          `;
+        } else if (appState.sameDeviceView === 'chooser') {
+          boardsHtml = `<div class="max-w-2xl mx-auto">${renderRoleCard('chooser', true, roles)}</div>`;
+        } else if (appState.sameDeviceView === 'guesser') {
+          boardsHtml = `<div class="max-w-2xl mx-auto">${renderRoleCard('guesser', true, roles)}</div>`;
+        } else {
+          boardsHtml = `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              ${renderRoleCard('chooser', true, roles)}
+              ${renderRoleCard('guesser', true, roles)}
+            </div>
+          `;
+        }
+
+        let summaryHtml = '';
+        if (g.completed) {
+          let titleText = `${escapeHtml(p1Name)} & ${escapeHtml(p2Name)} Tied!`;
+          let bodyText = `Final score: ${g.scores.p1} to ${g.scores.p2}. Great guessing all around!`;
+          if (g.scores.p1 > g.scores.p2) {
+            titleText = `${escapeHtml(p1Name)} Wins the Guessing Streak!`;
+            bodyText = `${escapeHtml(p1Name)} finished with ${g.scores.p1} points vs ${escapeHtml(p2Name)}'s ${g.scores.p2}.`;
+          } else if (g.scores.p2 > g.scores.p1) {
+            titleText = `${escapeHtml(p2Name)} Wins the Guessing Streak!`;
+            bodyText = `${escapeHtml(p2Name)} finished with ${g.scores.p2} points vs ${escapeHtml(p1Name)}'s ${g.scores.p1}.`;
+          }
+
+          summaryHtml = `
+            <section class="game-card rounded-3xl p-6 sm:p-8 text-center max-w-2xl mx-auto border-2 border-rose-200">
+              <span class="inline-block px-3.5 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold uppercase tracking-wider mb-3">
+                Rounds Complete
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-extrabold text-stone-900">${titleText}</h2>
+              <p class="mt-2 text-sm sm:text-base text-stone-600">${bodyText}</p>
+              <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button type="button" data-action="reset" class="px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm">
+                  Play Again
+                </button>
+                <button type="button" data-action="open-modal" class="px-5 py-3 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-sm font-bold">
+                  + Add Custom Prompt
+                </button>
+              </div>
+            </section>
+          `;
+        }
+
+        root.innerHTML = `
+          <!-- Sticky Header & Live Scoreboard -->
+          <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-rose-100">
+            <div class="max-w-5xl mx-auto px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-2xl bg-rose-600 text-white font-extrabold flex items-center justify-center text-base shadow-xs">
+                    ♥
+                  </span>
+                  <div>
+                    <h1 class="text-base sm:text-lg font-extrabold text-stone-900 leading-tight">
+                      What Does ${escapeHtml(p1Name)} Like? / What Does ${escapeHtml(p2Name)} Like?
+                    </h1>
+                    <p class="text-[11px] text-stone-500">Secret Picks • Live Scores • ${escapeHtml(appState.syncStatus)}</p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-action="copy-link"
+                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200"
+                  >
+                    Copy Link
+                  </button>
+                  <button
+                    type="button"
+                    data-action="open-modal"
+                    class="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold"
+                  >
+                    + Add Prompt
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live Scoreboard Strip -->
+              <div class="grid grid-cols-3 gap-2 sm:gap-3 items-stretch">
+                <div class="rounded-2xl bg-rose-50/80 border border-rose-200/80 px-3 py-2 flex items-center justify-between">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-rose-600">
+                      ${roles.chooserKey === 'p1' ? 'Chooser' : 'Guesser'}
+                    </div>
+                    <div class="text-xs sm:text-sm font-extrabold text-stone-900 truncate">${escapeHtml(p1Name)}</div>
+                  </div>
+                  <div class="text-xl sm:text-2xl font-extrabold text-rose-600 ml-2">${g.scores.p1}</div>
+                </div>
+
+                <div class="rounded-2xl bg-stone-900 text-white px-2 py-2 flex flex-col items-center justify-center text-center">
+                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-rose-200">
+                    Round ${roundNum} / ${totalRounds}
+                  </div>
+                  <div class="text-[11px] font-semibold text-stone-300 mt-0.5 truncate max-w-full">
+                    ${secretReady ? '✓ Secret' : '• Secret'} &nbsp;
+                    ${guessReady ? '✓ Guess' : '• Guess'}
+                  </div>
+                </div>
+
+                <div class="rounded-2xl bg-pink-50/80 border border-pink-200/80 px-3 py-2 flex items-center justify-between">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-pink-600">
+                      ${roles.chooserKey === 'p2' ? 'Chooser' : 'Guesser'}
+                    </div>
+                    <div class="text-xs sm:text-sm font-extrabold text-stone-900 truncate">${escapeHtml(p2Name)}</div>
+                  </div>
+                  <div class="text-xl sm:text-2xl font-extrabold text-pink-600 ml-2">${g.scores.p2}</div>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <!-- Main Content -->
+          <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+            <!-- Setup Card: Names, Round Turns, Packs, Mode & Room Sync -->
+            <section class="game-card rounded-3xl p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="inline-flex rounded-2xl bg-stone-100 p-1 border border-stone-200/80 self-start">
+                  <button
+                    type="button"
+                    data-action="set-session-mode"
+                    data-mode="two_devices"
+                    class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
+                      appState.sessionMode === 'two_devices' ? 'bg-white text-rose-600 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                    }"
+                  >
+                    Two Devices / Room
+                  </button>
+                  <button
+                    type="button"
+                    data-action="set-session-mode"
+                    data-mode="same_device"
+                    class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
+                      appState.sessionMode === 'same_device' ? 'bg-white text-rose-600 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                    }"
+                  >
+                    Same Screen / Pass-Play
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="round-mode-select" class="text-xs font-bold text-stone-600">Turns:</label>
+                  <select
+                    id="round-mode-select"
+                    data-action="change-round-mode"
+                    class="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-stone-800 focus:outline-none focus:border-rose-500"
+                  >
+                    <option value="alternate" ${g.roundMode === 'alternate' ? 'selected' : ''}>Alternating (Felix ↔ Denise)</option>
+                    <option value="felix_only" ${g.roundMode === 'felix_only' ? 'selected' : ''}>${escapeHtml(p1Name)}'s Favorites Only</option>
+                    <option value="denise_only" ${g.roundMode === 'denise_only' ? 'selected' : ''}>${escapeHtml(p2Name)}'s Favorites Only</option>
+                  </select>
+
+                  <label for="pack-select" class="text-xs font-bold text-stone-600">Pack:</label>
+                  <select
+                    id="pack-select"
+                    data-action="change-pack"
+                    class="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-stone-800 focus:outline-none focus:border-rose-500"
+                  >
+                    ${Object.entries(PROMPT_PACKS).map(([key, pack]) => `
+                      <option value="${key}" ${g.packKey === key ? 'selected' : ''}>
+                        ${escapeHtml(pack.title)} (${pack.prompts.length})
+                      </option>
+                    `).join('')}
+                  </select>
+
+                  ${g.customPrompts.length ? `
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+                      +${g.customPrompts.length} custom
+                    </span>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Editable Names -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label for="name-p1" class="block text-[11px] font-bold uppercase tracking-wider text-rose-600 mb-1">
+                    Partner 1 Name
+                  </label>
+                  <input
+                    id="name-p1"
+                    data-action="edit-name"
+                    data-player="p1"
+                    type="text"
+                    value="${escapeHtml(p1Name)}"
+                    maxlength="24"
+                    class="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2 text-sm font-semibold text-stone-900 focus:bg-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+                <div>
+                  <label for="name-p2" class="block text-[11px] font-bold uppercase tracking-wider text-pink-600 mb-1">
+                    Partner 2 Name
+                  </label>
+                  <input
+                    id="name-p2"
+                    data-action="edit-name"
+                    data-player="p2"
+                    type="text"
+                    value="${escapeHtml(p2Name)}"
+                    maxlength="24"
+                    class="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2 text-sm font-semibold text-stone-900 focus:bg-white focus:outline-none focus:border-pink-500"
+                  />
+                </div>
+              </div>
+
+              ${appState.sessionMode === 'two_devices' ? `
+                <div class="rounded-2xl bg-rose-50/60 border border-rose-100 p-3.5 space-y-3">
+                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-extrabold uppercase tracking-wider text-rose-700">Room Code, BroadcastChannel &amp; Hash Sync</div>
+                      <p class="text-xs text-stone-600 mt-0.5 leading-relaxed">
+                        Syncs live across open tabs or windows in the same browser via BroadcastChannel and stores game progress in the URL hash (<code class="text-[11px] text-rose-700">#pair=...</code>). Note: Because this runs standalone without a shared backend server, separate physical phones will not auto-sync live over the internet unless you pass the updated URL hash link or play side-by-side.
+                      </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                      <input
+                        id="room-code-input"
+                        type="text"
+                        value="${escapeHtml(appState.roomCode)}"
+                        maxlength="14"
+                        aria-label="Room Code"
+                        class="w-28 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-extrabold uppercase tracking-wider text-stone-900 focus:outline-none focus:border-rose-500"
+                      />
+                      <button type="button" data-action="join-room" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+                        Join Room
+                      </button>
+                      <button type="button" data-action="new-room" class="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-50 text-stone-800 border border-stone-200 text-xs font-bold">
+                        New Code
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-rose-200/60">
+                    <span class="text-xs font-bold text-stone-700">Who is using THIS screen?</span>
+                    <div class="inline-flex rounded-xl bg-white p-1 border border-rose-200/80">
+                      <button
+                        type="button"
+                        data-action="set-my-role"
+                        data-role="p1"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                          appState.myRole === 'p1' ? 'bg-rose-600 text-white' : 'text-stone-600 hover:text-stone-900'
+                        }"
+                      >
+                        ${escapeHtml(p1Name)}
+                      </button>
+                      <button
+                        type="button"
+                        data-action="set-my-role"
+                        data-role="p2"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                          appState.myRole === 'p2' ? 'bg-pink-600 text-white' : 'text-stone-600 hover:text-stone-900'
+                        }"
+                      >
+                        ${escapeHtml(p2Name)}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ` : `
+                <div class="rounded-2xl bg-amber-50/70 border border-amber-200/80 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                  <p class="text-xs text-stone-700">
+                    <strong>Same Screen / Pass-Play:</strong> View both side-by-side or switch tabs so ${escapeHtml(roles.guesserName)} doesn't peek at ${escapeHtml(roles.chooserName)}'s secret pick.
+                  </p>
+                  <div class="inline-flex rounded-xl bg-white p-1 border border-amber-200">
+                    <button type="button" data-action="set-same-view" data-view="both" class="px-3 py-1.5 rounded-lg text-xs font-bold ${appState.sameDeviceView === 'both' ? 'bg-stone-900 text-white' : 'text-stone-600'}">Both</button>
+                    <button type="button" data-action="set-same-view" data-view="chooser" class="px-3 py-1.5 rounded-lg text-xs font-bold ${appState.sameDeviceView === 'chooser' ? 'bg-rose-600 text-white' : 'text-stone-600'}">Chooser (${escapeHtml(roles.chooserName)})</button>
+                    <button type="button" data-action="set-same-view" data-view="guesser" class="px-3 py-1.5 rounded-lg text-xs font-bold ${appState.sameDeviceView === 'guesser' ? 'bg-pink-600 text-white' : 'text-stone-600'}">Guesser (${escapeHtml(roles.guesserName)})</button>
+                  </div>
+                </div>
+              `}
+            </section>
+
+            ${g.completed ? summaryHtml : `
+              <!-- Round Prompt Banner -->
+              <section class="game-card rounded-3xl p-5 sm:p-7">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-block text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-rose-100 text-rose-700">
+                      ${escapeHtml(roles.topicTitle)}
+                    </span>
+                    <span class="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-700">
+                      ${escapeHtml(currentPrompt.category)}
+                    </span>
+                  </div>
+                  <span class="text-xs font-bold text-stone-400">
+                    Round ${roundNum} of ${totalRounds}
+                  </span>
+                </div>
+
+                <h2 class="mt-3 text-xl sm:text-2xl font-extrabold text-stone-900 leading-snug">
+                  ${escapeHtml(currentPrompt.prompt)}
+                </h2>
+
+                <p class="mt-1.5 text-xs sm:text-sm text-stone-600">
+                  <strong>${escapeHtml(roles.chooserName)}</strong> picks their real favorite secretly • <strong>${escapeHtml(roles.guesserName)}</strong> guesses to score +1 point!
+                </p>
+
+                ${g.revealed ? `
+                  <div class="mt-4 rounded-2xl p-4 text-sm border ${
+                    matched
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                      : 'bg-rose-50 border-rose-200 text-rose-950'
+                  }">
+                    <div class="font-extrabold">
+                      ${matched
+                        ? `Spot-on match! ${escapeHtml(roles.guesserName)} guessed ${escapeHtml(roles.chooserName)}'s pick (+1 point)!`
+                        : `Not quite! ${escapeHtml(roles.chooserName)} picked ${escapeHtml(currentPrompt.options[g.secretPick])}.`}
+                    </div>
+                    <p class="mt-1 text-xs sm:text-sm opacity-90">${escapeHtml(currentPrompt.note)}</p>
+                  </div>
+                ` : ''}
+
+                <div class="mt-5 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3">
+                  <div class="text-xs sm:text-sm text-stone-500">
+                    ${!bothReady
+                      ? `Waiting for ${!secretReady && !guessReady
+                          ? `${escapeHtml(roles.chooserName)}'s secret pick and ${escapeHtml(roles.guesserName)}'s guess`
+                          : !secretReady
+                            ? `${escapeHtml(roles.chooserName)}'s secret pick`
+                            : `${escapeHtml(roles.guesserName)}'s guess`}.`
+                      : g.revealed
+                        ? 'Scoreboard updated! Ready for the next round.'
+                        : 'Both secret pick and guess are locked in!'}
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    ${!g.revealed ? `
+                      <button
+                        type="button"
+                        data-action="reveal"
+                        ${!bothReady ? 'disabled' : ''}
+                        class="px-5 py-2.5 rounded-2xl text-sm font-bold transition ${
+                          bothReady
+                            ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm'
+                            : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                        }"
+                      >
+                        Reveal &amp; Score
+                      </button>
+                    ` : `
+                      <button
+                        type="button"
+                        data-action="next"
+                        class="px-5 py-2.5 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-bold shadow-sm"
+                      >
+                        ${roundNum >= totalRounds ? 'See Final Score' : 'Next Round →'}
+                      </button>
+                    `}
+                  </div>
+                </div>
+              </section>
+
+              <!-- Active Chooser & Guesser Boards -->
+              ${boardsHtml}
+            `}
+          </main>
+
+          ${renderCustomModal()}
+        `;
+      }
+
+      // =======================================================================
+      // 6. EVENT DELEGATION & INITIALIZATION
+      // =======================================================================
+      document.addEventListener('click', (event) => {
+        if (event.target && event.target.id === 'custom-modal-backdrop') {
+          appState.modalOpen = false;
+          renderApp();
+          return;
+        }
+
+        const actionEl = event.target.closest('[data-action]');
+        if (!actionEl) return;
+
+        const action = actionEl.getAttribute('data-action');
+        switch (action) {
+          case 'pick-secret': {
+            const idx = Number(actionEl.getAttribute('data-option'));
+            pickSecret(idx);
+            break;
+          }
+          case 'pick-guess': {
+            const idx = Number(actionEl.getAttribute('data-option'));
+            pickGuess(idx);
+            break;
+          }
+          case 'reveal':
+            revealAndScoreRound();
+            break;
+          case 'next':
+            nextRound();
+            break;
+          case 'reset':
+            resetGame();
+            break;
+          case 'set-session-mode': {
+            const mode = actionEl.getAttribute('data-mode');
+            if (mode === 'two_devices' || mode === 'same_device') {
+              appState.sessionMode = mode;
+              renderApp();
+            }
+            break;
+          }
+          case 'set-my-role': {
+            const role = actionEl.getAttribute('data-role');
+            appState.myRole = role === 'p2' ? 'p2' : 'p1';
+            renderApp();
+            break;
+          }
+          case 'set-same-view': {
+            const view = actionEl.getAttribute('data-view');
+            if (view === 'both' || view === 'chooser' || view === 'guesser') {
+              appState.sameDeviceView = view;
+              renderApp();
+            }
+            break;
+          }
+          case 'join-room': {
+            const input = document.getElementById('room-code-input');
+            applyRoomCode(input ? input.value : appState.roomCode);
+            break;
+          }
+          case 'new-room': {
+            const freshCode = createRoomCode();
+            appState.roomCode = freshCode;
+            appState.game = createInitialGameState();
+            connectBroadcast(freshCode);
+            commitGameState(appState.game);
+            showToast(`Started new room ${freshCode}`);
+            break;
+          }
+          case 'copy-link':
+            copyRoomLink();
+            break;
+          case 'open-modal':
+            appState.modalOpen = true;
+            renderApp();
+            break;
+          case 'close-modal':
+            appState.modalOpen = false;
+            renderApp();
+            break;
+          default:
+            break;
+        }
+      });
+
+      document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (!target) return;
+        const action = target.getAttribute('data-action');
+        if (action === 'change-pack') {
+          changePack(target.value);
+        } else if (action === 'change-round-mode') {
+          changeRoundMode(target.value);
+        } else if (action === 'edit-name') {
+          const playerKey = target.getAttribute('data-player');
+          updateName(playerKey, target.value);
+        }
+      });
+
+      document.addEventListener('submit', (event) => {
+        if (event.target && event.target.id === 'custom-prompt-form') {
+          event.preventDefault();
+          const fd = new FormData(event.target);
+          if (addCustomPrompt(fd)) {
+            appState.modalOpen = false;
+            renderApp();
+          }
+        }
+      });
+
+      document.getElementById('toast-close')?.addEventListener('click', () => {
+        const banner = document.getElementById('toast-banner');
+        if (banner) {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }
+      });
+
+      window.addEventListener('hashchange', () => {
+        const decoded = decodeGameHash();
+        if (decoded && decoded.g) {
+          const incoming = normalizeGameState(decoded.g);
+          if (decoded.r) {
+            appState.roomCode = String(decoded.r).trim().toUpperCase();
+            connectBroadcast(appState.roomCode);
+          }
+          if (incoming.updatedAt >= appState.game.updatedAt) {
+            appState.game = incoming;
+            writeRoomStorage(appState.roomCode, incoming);
+            appState.syncStatus = 'Synced From Hash';
+            renderApp();
+          }
+        }
+      });
+
+      (function bootstrap() {
+        const hashData = decodeGameHash();
+        if (hashData && hashData.g) {
+          if (hashData.r) {
+            appState.roomCode = String(hashData.r).trim().toUpperCase();
+          }
+          appState.game = normalizeGameState(hashData.g);
+          writeRoomStorage(appState.roomCode, appState.game);
+          appState.syncStatus = 'Loaded From Link';
+        } else {
+          const stored = readRoomStorage(appState.roomCode);
+          if (stored) {
+            appState.game = normalizeGameState(stored);
+          }
+          writeRoomStorage(appState.roomCode, appState.game);
+        }
+        connectBroadcast(appState.roomCode);
+        renderApp();
+      }());
+    }());
+  </script>
+</body>
+</html>
